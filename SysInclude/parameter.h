@@ -343,7 +343,8 @@ Parameter
 //#define     Product_Version                    25   // TODO : [변경] 261016_Note1, 0.25 Product_Version 24->25 (셀 전압편차 판정 2000ms 대기 추가)
 //#define     Product_Version                    26   // TODO : [변경] 261019_Note1, 0.26 Product_Version 25->26 (BATIC SPI 설정 VER15 동일화)
 //#define     Product_Version                    27   // TODO : [변경] 261023_Note1, 0.27 Product_Version 26->27 (Timer0 PRD 온도보정 + CAN SJW 4TQ + 1000ms 999틱)
-#define     Product_Version                      28   // TODO : [변경] 261026_Note1, 0.28 Product_Version 27->28 (클럭 소스 INTOSC1->XTAL 20MHz 전환, 폴백 ClkSrcFb)
+//#define     Product_Version                    28   // TODO : [변경] 261026_Note1, 0.28 Product_Version 27->28 (클럭 소스 INTOSC1->XTAL 20MHz 전환, 폴백 ClkSrcFb)
+#define     Product_Version                      29   // TODO : [변경] 261030_Note1, 0.29 Product_Version 28->29 (셀 온도 차단 3건 5초 유지시간 적용)
 /*--------------------------------------------------------------
  * 260831 : 디버깅보드 시험모드 해제 — 모사장치 CAN 대신 실기 isoSPI 사용.
  *          셀 전압/온도를 LTC6804 에서 직접 취득하며,
@@ -432,9 +433,16 @@ Parameter
 #define     C_CellVoltOV_FaultDelay     0      // 셀 과전압 : 2000(초기)->0(V0.16)
 #define     C_CellVoltUN_FaultDelay     0      // 셀 저전압 : 2000(초기)->0(V0.16)
 #define     C_CellVoltDIV_FaultDelay    0      // 셀 전압편차 : 5000(초기)->0(V0.16)
-#define     C_CellTempOV_FaultDelay     0      // 셀 고온
-#define     C_CellTempUN_FaultDelay     0      // 셀 저온
-#define     C_CellTempDIV_FaultDelay    0      // 셀 온도편차 : 5000(초기)->0(V0.16)
+/*--------------------------------------------------------------
+ * 261030 : 셀 온도 차단(고온/저온/편차) 즉시 → 5초 연속 유지 후 FAULT.
+ *          온도 순시 노이즈·슬레이브 샘플 시차로 인한 오차단 방지.
+ *--------------------------------------------------------------*/
+//#define     C_CellTempOV_FaultDelay     0      // 셀 고온
+//#define     C_CellTempUN_FaultDelay     0      // 셀 저온
+//#define     C_CellTempDIV_FaultDelay    0      // 셀 온도편차 : 5000(초기)->0(V0.16)
+#define     C_CellTempOV_FaultDelay     5000   // TODO : [검증] 261030_Note1, 0.29 셀 고온 차단 0->5000 (5초 유지)
+#define     C_CellTempUN_FaultDelay     5000   // TODO : [검증] 261030_Note1, 0.29 셀 저온 차단 0->5000 (5초 유지)
+#define     C_CellTempDIV_FaultDelay    5000   // TODO : [검증] 261030_Note1, 0.29 셀 온도편차 차단 0->5000 (5초 유지)
 #define     C_PackUnbalPwr_FaultDelay   15000  // 전류한계 초과 차단 : 10000->15000(V0.16 신규, 15초)
 
 //Warning(Alarm) Set Vaule   _Warn=Trigger, _WarnRst=Release(히스테리시스)
