@@ -10,7 +10,8 @@
         "*.ccsproject": "xml",
         "*.cproject": "xml",
         "*.project": "xml",
-        "dsp28x1_project": "c"
+        "dsp28x1_project": "c",
+        "u_cstring": "c"
     },
     "files.exclude": {
         "**/.metadata": true,
