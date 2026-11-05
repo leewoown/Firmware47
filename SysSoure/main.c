@@ -95,7 +95,8 @@ void SPI_BATWrite(unsigned int WRData);
 int LTC6804_read_cmd(char address, short command, char data[], int len);
 int LTC6804_write_cmd(char address, short command, char data[], int len);
 int LTC6804_DieTemperatureRead(int pack_id, float *temperature);
-void TimerPrdTempCompHandle(void);   // TODO : [검증] 261023_Note1, 0.27 Timer0 PRD 온도 보정
+//void TimerPrdTempCompHandle(void);   // TODO : [검증] 261023_Note1, 0.27 Timer0 PRD 온도 보정
+void TimerPrdTempCompHandle(SystemReg *s);   // TODO : [검증] 261026_Note1, 0.28 Timer0 PRD 온도 보정 (정의는 DSP28x_Project.c 로 이동, SystemReg 포인터 인자)
 void init_PEC15_Table(void);
 unsigned short pec15(char *data, int len);
 /*--------------------------------------------------------------
@@ -1080,37 +1081,43 @@ void main(void)
 }
 
 /*--------------------------------------------------------------
+ * 261026 : TimerPrdTempCompHandle 은 DSP28x_Project.c 로 이동, 전역 TimerPrdTempLpf 는
+ *          SystemReg 멤버(SysRegs.TimerPrdTempLpf)로 전환하고 SysVarINIT 에서 초기화.
  * 261023 : INTOSC 온도 드리프트로 1ms 틱(=CAN 송신 주기)이 BATIC 온도와 함께 변동
  *          → BATIC 다이온도 연동으로 Timer0 PRD를 1초마다 보정 (임시 대책, 근본=외부 크리스털)
  *          PRD = 80400 x (1 + k x (T - T_base)), k=C_TimerPrdTempCoef[ppm/℃]
  *--------------------------------------------------------------*/
-float32 TimerPrdTempLpf = C_TimerPrdTempBase;   // TODO : [검증] 261023_Note1, 0.27 PRD 보정용 필터 온도 (0x60A 모니터링)
-void TimerPrdTempCompHandle(void)   // TODO : [검증] 261023_Note1, 0.27 Timer0 PRD 온도 보정
-{
-    //static float32 TempLpf = C_TimerPrdTempBase;   /* filtered BATIC die temp */
-    float32 Temp = SysRegs.Bat80VBATICTemperatureF;
-    float32 PrdNew;
-
-    /* 0.0 means read fail (LTC6804_DieTemperatureRead sets 0 on SPI error) */
-    if((Temp != 0.0) && (Temp > C_TimerPrdTempMin) && (Temp < C_TimerPrdTempMax))
-    {
-        TimerPrdTempLpf += (Temp - TimerPrdTempLpf) * C_TimerPrdLpfGain;   /* 1st-order low-pass */
-        PrdNew = C_TimerPrdBase * (1.0 + C_TimerPrdTempCoef * 1.0e-6 * (TimerPrdTempLpf - C_TimerPrdTempBase));
-    }
-    else
-    {
-        PrdNew = C_TimerPrdBase;   /* temp invalid: keep base PRD */
-    }
-
-    if(fabs(PrdNew - (float32)CpuTimer0Regs.PRD.all) >= C_TimerPrdStep)
-    {
-        CpuTimer0Regs.PRD.all = (Uint32)(PrdNew + 0.5);   /* takes effect at next timer reload */
-    }
-}
+//float32 TimerPrdTempLpf = C_TimerPrdTempBase;   // TODO : [검증] 261023_Note1, 0.27 PRD 보정용 필터 온도 (0x60A 모니터링)
+//void TimerPrdTempCompHandle(void)   // TODO : [검증] 261023_Note1, 0.27 Timer0 PRD 온도 보정
+//{
+//    //static float32 TempLpf = C_TimerPrdTempBase;   /* filtered BATIC die temp */
+//    float32 Temp = SysRegs.Bat80VBATICTemperatureF;
+//    float32 PrdNew;
+//
+//    /* 0.0 means read fail (LTC6804_DieTemperatureRead sets 0 on SPI error) */
+//    if((Temp != 0.0) && (Temp > C_TimerPrdTempMin) && (Temp < C_TimerPrdTempMax))
+//    {
+//        TimerPrdTempLpf += (Temp - TimerPrdTempLpf) * C_TimerPrdLpfGain;   /* 1st-order low-pass */
+//        PrdNew = C_TimerPrdBase * (1.0 + C_TimerPrdTempCoef * 1.0e-6 * (TimerPrdTempLpf - C_TimerPrdTempBase));
+//    }
+//    else
+//    {
+//        PrdNew = C_TimerPrdBase;   /* temp invalid: keep base PRD */
+//    }
+//
+//    if(fabs(PrdNew - (float32)CpuTimer0Regs.PRD.all) >= C_TimerPrdStep)
+//    {
+//        CpuTimer0Regs.PRD.all = (Uint32)(PrdNew + 0.5);   /* takes effect at next timer reload */
+//    }
+//}
 
 interrupt void cpu_timer0_isr(void)
 {
-   static Uint16 PrtctResetOld = 0;   // TODO : [검증] 260722_Note1, 0.13 PrtctReset edge 검출용 이전값
+   /*--------------------------------------------------------------
+    * 261026 : PrtctResetOld 를 ISR 지역 static → SystemReg 멤버(SysRegs.PrtctResetOld)로 이동,
+    *          초기화는 SysVarINIT(현재 PrtctReset 값으로 세팅).
+    *--------------------------------------------------------------*/
+   //static Uint16 PrtctResetOld = 0;   // TODO : [검증] 260722_Note1, 0.13 PrtctReset edge 검출용 이전값
    SysRegs.MainIsr1++;
    NVRAllRegs.SEQTimeTick++;
    SysRegs.SysRegTimer5msecCount++;
@@ -1195,7 +1202,8 @@ interrupt void cpu_timer0_isr(void)
    //    delay_ms(50);
    //    SysRegs.SysMachine=System_STATE_INIT;
    //}
-   if((CANARegs.PMSCMDRegs.bit.PrtctReset==1)&&(PrtctResetOld==0))   // TODO : [검증] 260722_Note1, 0.13 PrtctReset 0→1 edge에서만 리셋(self-clear 제거)
+   //if((CANARegs.PMSCMDRegs.bit.PrtctReset==1)&&(PrtctResetOld==0))   // TODO : [검증] 260722_Note1, 0.13 PrtctReset 0→1 edge에서만 리셋(self-clear 제거)
+   if((CANARegs.PMSCMDRegs.bit.PrtctReset==1)&&(SysRegs.PrtctResetOld==0))   // TODO : [검증] 261026_Note1, 0.28 이전값을 SysRegs 멤버로 전환 (0.13 에지 판정 로직 동일)
    {
        PrtectRelayRegs.State.bit.WakeUpEN=0;                 // TODO : [검증] 260722_Note1, 0.13 릴레이 ON 중이면 OFF 시퀀스 태우려 WakeUpEN=0
        ProtectRelayWakeUpHandle(&PrtectRelayRegs);           // TODO : [검증] 260722_Note1, 0.13 WakeUpState==1이면 컨택터 물리 OFF(NRlyOff→250ms→PRlyOff)
@@ -1208,7 +1216,8 @@ interrupt void cpu_timer0_isr(void)
        delay_ms(50);
        SysRegs.SysMachine=System_STATE_INIT;
    }
-   PrtctResetOld = CANARegs.PMSCMDRegs.bit.PrtctReset;   // TODO : [검증] 260722_Note1, 0.13 edge 검출용 이전값 갱신(매 틱)
+   //PrtctResetOld = CANARegs.PMSCMDRegs.bit.PrtctReset;   // TODO : [검증] 260722_Note1, 0.13 edge 검출용 이전값 갱신(매 틱)
+   SysRegs.PrtctResetOld = CANARegs.PMSCMDRegs.bit.PrtctReset;   // TODO : [검증] 261026_Note1, 0.28 이전값을 SysRegs 멤버로 전환 (매 틱 갱신 동일)
    switch(SysRegs.SysRegTimer5msecCount)
    {
        case 1:
@@ -1700,7 +1709,8 @@ interrupt void cpu_timer0_isr(void)
                            (unsigned int)(CpuTimer0Regs.PRD.all & 0xFFFF),
                            //(unsigned int)(CpuTimer0Regs.PRD.all >> 16),
                            (unsigned int)((SysRegs.BAT80VStateReg.bit.ClkSrcFb << 8) | (CpuTimer0Regs.PRD.all >> 16)),   // TODO : [검증] 261026_Note1, 0.28 D2=PRD 상위(항상 1), D3=ClkSrcFb
-                           (unsigned int)(int16)(TimerPrdTempLpf * 10),
+                           //(unsigned int)(int16)(TimerPrdTempLpf * 10),
+                           (unsigned int)(int16)(SysRegs.TimerPrdTempLpf * 10),   // TODO : [검증] 261026_Note1, 0.28 필터 온도 SystemReg 멤버로 전환
                            (unsigned int)(int16)(SysRegs.Bat80VBATICTemperatureF * 10));   // TODO : [검증] 261023_Note1, 0.27 PRD 보정 모니터링
                 }
        break;
@@ -1799,7 +1809,11 @@ interrupt void cpu_timer0_isr(void)
 #if DebugBoardMode == 0
        case 500:
                //TimerPrdTempCompHandle();   // TODO : [검증] 261023_Note1, 0.27 BATIC 온도 연동 PRD 보정 (디버그보드는 BATIC 온도=0이라 제외)
-               if(SysRegs.BAT80VStateReg.bit.ClkSrcFb == 1) { TimerPrdTempCompHandle(); }   // TODO : [검증] 261026_Note1, 0.28 INTOSC1 폴백 시에만 온도 보정, XTAL 은 PRD 고정
+               //if(SysRegs.BAT80VStateReg.bit.ClkSrcFb == 1) { TimerPrdTempCompHandle(); }   // TODO : [검증] 261026_Note1, 0.28 INTOSC1 폴백 시에만 온도 보정, XTAL 은 PRD 고정
+               /*--------------------------------------------------------------
+                * 261026 : 폴백 시 온도 보정 호출 중지 (PRD 는 초기값 80040 고정, 함수는 DSP28x_Project.c 에 존치)
+                *--------------------------------------------------------------*/
+               //if(SysRegs.BAT80VStateReg.bit.ClkSrcFb == 1) { TimerPrdTempCompHandle(&SysRegs); }   // TODO : [검증] 261026_Note1, 0.28 INTOSC1 폴백 시에만 온도 보정, XTAL 은 PRD 고정 (DSP28x_Project.c 이동, SystemReg 포인터 전달)
        break;
 #endif
        default :

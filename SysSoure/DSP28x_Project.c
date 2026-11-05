@@ -33,6 +33,7 @@ extern void Cal80VSysAlarmtCheck(SystemReg *s);
 extern int float32ToInt(float32 Vaule, Uint32 Num);
 extern void TempTemps(SystemReg *s);
 extern void PWRHoldHandle(SystemReg *s);   // TODOS 260726_Note1, 0.14 main.c에서 이동
+extern void TimerPrdTempCompHandle(SystemReg *s);   // TODO : [검증] 261026_Note1, 0.28 main.c에서 이동, 필터 온도는 s->TimerPrdTempLpf
 /*--------------------------------------------------------------
  * 260902 : CalP56CurrentLimit(+PackLimitLookupF)는 BATAlgorithm.c 로 이동했고
  *          호출도 main.c 에서만 한다. DSP28x_Project.c 는 미호출 + BATAlgorithm.h
@@ -171,6 +172,7 @@ void SysVarINIT(SystemReg *s)
     s->Bat12VFaultStatecount=0;
     s->ProtectStatecount=0;
     s->RelayCheck=0;
+    s->PrtctResetOld = CANARegs.PMSCMDRegs.bit.PrtctReset;   // TODO : [검증] 261026_Note1, 0.28 현재 명령값으로 초기화(INIT 재진입 시 가짜 에지 방지, 0 고정 아님)
     s->Bat80VoltageMaxNum=0;
     s->Bat80VoltageMinNum=0;
 
@@ -187,6 +189,7 @@ void SysVarINIT(SystemReg *s)
     s->Bat80VCellDivTemperatureF=0;
     s->Bat80VCellAgvTemperatureF=0;
     s->Bat80VBATICTemperatureF = 0;   // TODO : [검증] 260901_Note1, 0.17 R12 BATIC 온도 초기화
+    s->TimerPrdTempLpf = C_TimerPrdTempBase;   // TODO : [검증] 261026_Note1, 0.28 PRD 보정 필터 온도를 기준온도(16.1℃)로 초기화
     /*--------------------------------------------------------------
      * 260827 : 충/방전 허용전류 4종 — 단위 A. 초기값 5 → 0 으로 변경.
      *          5 는 단위가 kW 이던 시절의 잔재로 A 기준에서는 의미가 없다.
@@ -581,7 +584,12 @@ void Cal80VSysAlarmtCheck(SystemReg *s)
           }
       }
       // 팩 과온 Alarm,유지시간카운터배열값:5,유지시간;100msec
-      if(Hyst_On(s->Bat80VCellAgvTemperatureF,C_PackTempOV_Warn))
+      /*--------------------------------------------------------------
+       * 261105 : 팩 고온/저온 경고·차단 판정 입력을 셀 평균온도 → BATIC(LTC6804 다이) 온도로 변경 (사용자 지시)
+       *          Bat80VBATICTemperatureF 는 Slave1 IC 내부 PTAT 값, SPI 실패 시 0 ℃
+       *--------------------------------------------------------------*/
+      //if(Hyst_On(s->Bat80VCellAgvTemperatureF,C_PackTempOV_Warn))
+      if(Hyst_On(s->Bat80VBATICTemperatureF,C_PackTempOV_Warn))   // TODO : [검증] 261105_Note1, 0.30 팩 고온 경고 입력 셀평균 → BATIC 온도
       {
           if(s->Bat80VAlarmCont[5]< C_PackTempOV_WarnDelay){++s->Bat80VAlarmCont[5];}
           if(s->Bat80VAlarmCont[5]>=C_PackTempOV_WarnDelay)
@@ -595,7 +603,8 @@ void Cal80VSysAlarmtCheck(SystemReg *s)
           {
               s->Bat80VAlarmCont[5]=0;
           }
-          if(Hyst_Off(s->Bat80VCellAgvTemperatureF,C_PackTempOV_WarnRst))
+          //if(Hyst_Off(s->Bat80VCellAgvTemperatureF,C_PackTempOV_WarnRst))
+          if(Hyst_Off(s->Bat80VBATICTemperatureF,C_PackTempOV_WarnRst))   // TODO : [검증] 261105_Note1, 0.30 팩 고온 경고 해제 입력 셀평균 → BATIC 온도
           {
               s->Bat80VAlarmCont[5]=0;
               s->BAT80VAlarmReg.bit.PackTemp_OV=0;
@@ -604,7 +613,8 @@ void Cal80VSysAlarmtCheck(SystemReg *s)
       // 팩 저온 Alarm,유지시간카운터배열값:6,유지시간;100msec
       // TODO(버그 F, 검증 후 정리): 기존 else 분기가 sysDisChaMode==1을 재검사하는 dead code였고,
       //   else(충전모드)에 방전분기와 동일 로직이 복붙되어 있었음 -> 충/방전 무관하게 평가하도록 모드 게이팅 제거.
-      if(Hyst_Off(s->Bat80VCellAgvTemperatureF,C_PackTempUN_Warn))
+      //if(Hyst_Off(s->Bat80VCellAgvTemperatureF,C_PackTempUN_Warn))
+      if(Hyst_Off(s->Bat80VBATICTemperatureF,C_PackTempUN_Warn))   // TODO : [검증] 261105_Note1, 0.30 팩 저온 경고 입력 셀평균 → BATIC 온도
       {
           if(s->Bat80VAlarmCont[6]< C_PackTempUN_WarnDelay){++s->Bat80VAlarmCont[6];}
           if(s->Bat80VAlarmCont[6]>=C_PackTempUN_WarnDelay)
@@ -618,7 +628,8 @@ void Cal80VSysAlarmtCheck(SystemReg *s)
           {
               s->Bat80VAlarmCont[6]=0;
           }
-          if(Hyst_On(s->Bat80VCellAgvTemperatureF,C_PackTempUN_WarnRst))
+          //if(Hyst_On(s->Bat80VCellAgvTemperatureF,C_PackTempUN_WarnRst))
+          if(Hyst_On(s->Bat80VBATICTemperatureF,C_PackTempUN_WarnRst))   // TODO : [검증] 261105_Note1, 0.30 팩 저온 경고 해제 입력 셀평균 → BATIC 온도
           {
               s->Bat80VAlarmCont[6]=0;
               s->BAT80VAlarmReg.bit.PackTemp_UN=0;
@@ -891,7 +902,11 @@ void Cal80VSysFaultCheck(SystemReg *s)
       }
 
       // No.21 팩 고온 (Bsa_FltOt, bit21) : 평균 52도 이상
-      if(s->Bat80VCellAgvTemperatureF >= C_PackTempOV_Fault)
+      /*--------------------------------------------------------------
+       * 261105 : 팩 고온/저온 차단 판정 입력을 셀 평균온도 → BATIC(LTC6804 다이) 온도로 변경 (사용자 지시, 경고와 동일)
+       *--------------------------------------------------------------*/
+      //if(s->Bat80VCellAgvTemperatureF >= C_PackTempOV_Fault)
+      if(s->Bat80VBATICTemperatureF >= C_PackTempOV_Fault)   // TODO : [검증] 261105_Note1, 0.30 팩 고온 차단 입력 셀평균 → BATIC 온도
       {
           s->BatFalutCont[5]++;
           s->BAT80VFaulBuftReg.bit.PackTemp_OV=1;
@@ -907,7 +922,8 @@ void Cal80VSysFaultCheck(SystemReg *s)
       }
 
       // No.22 팩 저온 (Bsa_FltUt, bit22) : 평균 -35도 이하
-      if(s->Bat80VCellAgvTemperatureF <= C_PackTempUN_Fault)
+      //if(s->Bat80VCellAgvTemperatureF <= C_PackTempUN_Fault)
+      if(s->Bat80VBATICTemperatureF <= C_PackTempUN_Fault)   // TODO : [검증] 261105_Note1, 0.30 팩 저온 차단 입력 셀평균 → BATIC 온도
       {
           s->BatFalutCont[6]++;
           s->BAT80VFaulBuftReg.bit.PackTemp_UN=1;
@@ -1254,8 +1270,6 @@ void DigitalOutput(SystemReg *sys)
         LEDCANState_H;
     }
 }
-
-
 /*
  *
  */
@@ -1369,6 +1383,37 @@ void PWRHoldHandle(SystemReg *s)           // TODOS 260726_Note1, 0.14 main.c에
             CANARegs.BAT80VDigitalOutPutReg.bit.PWRHoldOUT = 1u;
             PwrOffDelayCount = 0u;
         }
+    }
+}
+
+/*--------------------------------------------------------------
+ * 261026 : TimerPrdTempCompHandle 을 main.c 에서 DSP28x_Project.c 로 이동.
+ *          전역 TimerPrdTempLpf 는 SystemReg 멤버(s->TimerPrdTempLpf)로 옮기고
+ *          SysVarINIT 에서 초기화, 인자는 PWRHoldHandle 과 같이 SystemReg 포인터.
+ * 261023 : INTOSC 온도 드리프트로 1ms 틱(=CAN 송신 주기)이 BATIC 온도와 함께 변동
+ *          → BATIC 다이온도 연동으로 Timer0 PRD를 1초마다 보정 (임시 대책, 근본=외부 크리스털)
+ *          PRD = C_TimerPrdBase x (1 + k x (T - T_base)), k=C_TimerPrdTempCoef[ppm/℃]
+ *          0.28 부터 XTAL 미발진 폴백(ClkSrcFb=1) 시에만 호출됨
+ *--------------------------------------------------------------*/
+void TimerPrdTempCompHandle(SystemReg *s)   // TODO : [검증] 261026_Note1, 0.28 main.c에서 이동, Timer0 PRD 온도 보정
+{
+    float32 Temp = s->Bat80VBATICTemperatureF;
+    float32 PrdNew;
+
+    /* 0.0 means read fail (LTC6804_DieTemperatureRead sets 0 on SPI error) */
+    if((Temp != 0.0) && (Temp > C_TimerPrdTempMin) && (Temp < C_TimerPrdTempMax))
+    {
+        s->TimerPrdTempLpf += (Temp - s->TimerPrdTempLpf) * C_TimerPrdLpfGain;   /* 1st-order low-pass */
+        PrdNew = C_TimerPrdBase * (1.0 + C_TimerPrdTempCoef * 1.0e-6 * (s->TimerPrdTempLpf - C_TimerPrdTempBase));
+    }
+    else
+    {
+        PrdNew = C_TimerPrdBase;   /* temp invalid: keep base PRD */
+    }
+
+    if(fabs(PrdNew - (float32)CpuTimer0Regs.PRD.all) >= C_TimerPrdStep)
+    {
+        CpuTimer0Regs.PRD.all = (Uint32)(PrdNew + 0.5);   /* takes effect at next timer reload */
     }
 }
 

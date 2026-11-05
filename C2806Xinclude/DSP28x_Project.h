@@ -403,6 +403,7 @@ typedef struct System_Date
     Uint16  BalanceModeCount;
     Uint16  BalanceTimeCount;
     Uint16  RelayCheck;
+    Uint16  PrtctResetOld;   // TODO : [검증] 261026_Note1, 0.28 PrtctReset 0→1 에지 검출용 이전값, cpu_timer0_isr static 에서 이동
     Uint16  Bat80VoltageMaxNum;
     Uint16  Bat80VoltageMinNum;
     float32 Bat80VCellVoltageF[Sys80VCellVoltCount];
@@ -422,6 +423,7 @@ typedef struct System_Date
     float32 Bat80VCellDivTemperatureF;
     float32 Bat80VCellAgvTemperatureF;
     float32 Bat80VBATICTemperatureF;   // TODO : [검증] 260901_Note1, 0.17 R12 BATIC 내부온도(℃)
+    float32 TimerPrdTempLpf;           // TODO : [검증] 261026_Note1, 0.28 Timer0 PRD 보정용 BATIC 필터 온도(℃), main.c 전역에서 이동 (0x60A 모니터링)
     Uint16  Bat80TemperatureMaxNum;
     Uint16  Bat80TemperatureMinNum;
     float32 Bat80VCHAContintyCurrF;
