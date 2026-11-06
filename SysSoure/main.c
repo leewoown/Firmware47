@@ -1837,7 +1837,6 @@ interrupt void ISR_CANRXINTA(void)
    // struct ECAN_REGS ECanaShadow;
     if(ECanaRegs.CANGIF0.bit.GMIF0 == 1)
     {
-        
         CANARegs.MailBoxRxCount++;
         if(CANARegs.MailBoxRxCount>200){CANARegs.MailBoxRxCount=0;}
         if(ECanaRegs.CANRMP.bit.RMP0==1)
