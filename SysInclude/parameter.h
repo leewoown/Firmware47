@@ -344,7 +344,8 @@ Parameter
 //#define     Product_Version                    26   // TODO : [변경] 261019_Note1, 0.26 Product_Version 25->26 (BATIC SPI 설정 VER15 동일화)
 //#define     Product_Version                    27   // TODO : [변경] 261023_Note1, 0.27 Product_Version 26->27 (Timer0 PRD 온도보정 + CAN SJW 4TQ + 1000ms 999틱)
 //#define     Product_Version                    28   // TODO : [변경] 261026_Note1, 0.28 Product_Version 27->28 (클럭 소스 INTOSC1->XTAL 20MHz 전환, 폴백 ClkSrcFb)
-#define     Product_Version                      29   // TODO : [변경] 261030_Note1, 0.29 Product_Version 28->29 (셀 온도 차단 3건 5초 유지시간 적용)
+//#define     Product_Version                    29   // TODO : [변경] 261030_Note1, 0.29 Product_Version 28->29 (셀 온도 차단 3건 5초 유지시간 적용)
+#define     Product_Version                      30   // TODO : [변경] 261109_Note1, 0.30 Product_Version 29->30 (팩 고온/저온 경고·차단 입력 BATIC 온도 + FCU CAN 미수신 판정 카운트 10->100)
 /*--------------------------------------------------------------
  * 260831 : 디버깅보드 시험모드 해제 — 모사장치 CAN 대신 실기 isoSPI 사용.
  *          셀 전압/온도를 LTC6804 에서 직접 취득하며,

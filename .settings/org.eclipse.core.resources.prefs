@@ -1,5 +1,6 @@
 eclipse.preferences.version=1
 encoding//C2806XSrc/F2806x_Adc.c=UTF-8
+encoding//C2806XSrc/F2806x_ECan.c=UTF-8
 encoding//C2806Xinclude/DSP28x_Project.h=UTF-8
 encoding//Debug/C2806XSrc/subdir_rules.mk=UTF-8
 encoding//Debug/C2806XSrc/subdir_vars.mk=UTF-8

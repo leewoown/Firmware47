@@ -1388,7 +1388,7 @@ interrupt void cpu_timer0_isr(void)
                  *          재부팅(SysVarINIT) 전까지 알람이 유지되던 문제
                  *--------------------------------------------------------------*/
                 SysRegs.SysCanRxCount++;
-                if(SysRegs.SysCanRxCount>=10)
+                if(SysRegs.SysCanRxCount>=100)
                 {
                     //CANARegs.PMSCMDRegs.bit.RUNStatus=0;       // TODO : [검증] 260715_Note1, 0.12 PackFcu_CANErr 발생해도 RUN 유지(파워릴레이 유지)
                     /*--------------------------------------------------------------
